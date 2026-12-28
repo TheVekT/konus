@@ -1,0 +1,12 @@
+/target
+/dist
+/build_out
+*.zip
+*.msix
+*.appx
+*.7z
+*.exe
+*.dll
+*.pdb
+.DS_Store
+Thumbs.db

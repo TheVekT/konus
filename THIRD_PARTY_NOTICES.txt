@@ -1,0 +1,31 @@
+Luma — Third-Party Software Notices
+===================================
+
+Luma is licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).
+See the accompanying LICENSE file for the full license text.
+Source code: https://github.com/TheVekT/luma
+
+Prebuilt Windows releases bundle the following third-party binaries:
+
+1. libmpv (mpv)
+   - License: GNU General Public License v2.0 or later (GPL-2.0-or-later;
+     effective GPL-3.0-or-later when combined with GPLv3 dependencies)
+   - Upstream project: https://mpv.io / https://github.com/mpv-player/mpv
+   - Windows build source: https://github.com/shinchiro/mpv-winbuild-cmake
+   - Build artifact: {{MPV_SOURCE_URL}}
+
+2. FFmpeg
+   - License: GNU General Public License v3.0 (GPL-3.0)
+   - Upstream project: https://ffmpeg.org / https://git.ffmpeg.org/ffmpeg.git
+   - Windows build source: https://github.com/BtbN/FFmpeg-Builds
+   - Build artifact: {{FFMPEG_SOURCE_URL}}
+
+Rust crate dependencies (compiled into luma.exe):
+   - eframe / egui (MIT OR Apache-2.0) — https://github.com/emilk/egui
+   - glow (MIT OR Apache-2.0) — https://github.com/grovesNL/glow
+   - libloading (ISC) — https://github.com/nagisa/rust_libloading
+   - rfd (MIT) — https://github.com/PolyMeilex/rfd
+   - serde / serde_json (MIT OR Apache-2.0) — https://github.com/serde-rs/serde
+   - directories (MIT OR Apache-2.0) — https://github.com/dirs-dev/directories
+   - windows / windows-sys / windows-core (MIT OR Apache-2.0) — https://github.com/microsoft/windows-rs
+   - raw-window-handle (MIT OR Apache-2.0 OR Zlib) — https://github.com/rust-windowing/raw-window-handle
