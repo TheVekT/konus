@@ -1073,6 +1073,11 @@ impl MpvPlayer {
                     if self.state.audio_track_count == 0 {
                         self.configure_multitrack_audio();
                     }
+                    if let Some(d) = self.get_property_f64("duration") {
+                        if d.is_finite() && d > 0.0 {
+                            self.state.duration = d;
+                        }
+                    }
                     if let Some(pos) = self.pending_start_seek.take() {
                         self.seek_abs(pos);
                     }
@@ -1323,6 +1328,24 @@ impl MpvPlayer {
         }
     }
 
+    fn get_property_f64(&self, name: &str) -> Option<f64> {
+        let c_name = CString::new(name).ok()?;
+        let mut val: f64 = 0.0;
+        let rc = unsafe {
+            (self.lib.get_property)(
+                self.handle,
+                c_name.as_ptr(),
+                MPV_FORMAT_DOUBLE,
+                &mut val as *mut _ as *mut c_void,
+            )
+        };
+        if rc >= 0 {
+            Some(val)
+        } else {
+            None
+        }
+    }
+
     fn get_property_string(&self, name: &str) -> Option<String> {
         let c_name = CString::new(name).ok()?;
         let ptr = unsafe { (self.lib.get_property_string)(self.handle, c_name.as_ptr()) };
@@ -1470,10 +1493,12 @@ mod tests {
         assert!(status.success());
 
         let mut player = MpvPlayer::new(80.0).expect("MpvPlayer should load libmpv");
-        // Use null AO so headless CI environment never fails on missing speakers.
+        // Use null AO/VO so headless CI never stalls on missing speakers or OpenGL context.
         player.set_property_string("ao", "null");
-        player.set_paused(true);
-        player.open_file(&src).expect("open_file via unlocked:// should succeed");
+        player.set_property_string("vo", "null");
+        player
+            .open_file_paused_at(&src, 0.0)
+            .expect("open_file via unlocked:// should succeed");
 
         let deadline = Instant::now() + Duration::from_secs(5);
         while Instant::now() < deadline {
@@ -1486,7 +1511,13 @@ mod tests {
 
         assert!(player.state.file_loaded, "expected file_loaded == true via unlocked://");
         assert_eq!(player.state.audio_track_count, 2, "expected 2 audio tracks detected");
-        assert!(player.state.duration > 3.5, "unexpected duration: {}", player.state.duration);
+        assert!(
+            player.state.duration > 3.5,
+            "unexpected duration: {} (mpv duration={:?}, last_error={:?})",
+            player.state.duration,
+            player.get_property_string("duration"),
+            player.state.last_error,
+        );
         assert!(player.state.last_error.is_none(), "unexpected mpv error: {:?}", player.state.last_error);
 
         let lavfi = player.get_property_string("lavfi-complex").unwrap_or_default();
