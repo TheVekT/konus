@@ -13,7 +13,7 @@
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>Luma</DisplayName>
+    <DisplayName>Konus Video Player</DisplayName>
     <PublisherDisplayName>{{PUBLISHER_DISPLAY_NAME}}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -28,11 +28,11 @@
 
   <Applications>
     <Application
-      Id="Luma"
-      Executable="luma.exe"
+      Id="Konus"
+      Executable="konus.exe"
       EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="Luma"
+        DisplayName="Konus Video Player"
         Description="Minimalist video player with multi-track audio mixing and lossless trimming."
         BackgroundColor="#181818"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -41,8 +41,8 @@
       </uap:VisualElements>
       <Extensions>
         <uap:Extension Category="windows.fileTypeAssociation">
-          <uap:FileTypeAssociation Name="luma-video">
-            <uap:DisplayName>Luma Video</uap:DisplayName>
+          <uap:FileTypeAssociation Name="konus-video">
+            <uap:DisplayName>Konus Video</uap:DisplayName>
             <uap:SupportedFileTypes>
               <uap:FileType>.mp4</uap:FileType>
               <uap:FileType>.mkv</uap:FileType>

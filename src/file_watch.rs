@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn unlocked_open_allows_deleting_while_open() {
-        let dir = std::env::temp_dir().join(format!("luma_watch_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("konus_watch_test_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let file_path = dir.join("sample.bin");
         std::fs::write(&file_path, b"hello video bytes").unwrap();
@@ -196,7 +196,7 @@ mod tests {
 
     #[test]
     fn watcher_stops_promptly_without_waiting_full_poll_interval() {
-        let dir = std::env::temp_dir().join(format!("luma_watch_faststop_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("konus_watch_faststop_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let file_path = dir.join("stay.bin");
         std::fs::write(&file_path, b"stay").unwrap();

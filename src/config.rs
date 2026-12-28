@@ -58,30 +58,12 @@ fn default_volume() -> f64 {
 
 impl AppConfig {
     pub fn config_path() -> Option<PathBuf> {
-        ProjectDirs::from("com", "Luma", "Luma")
+        ProjectDirs::from("com", "Konus", "Konus")
             .map(|dirs| dirs.config_dir().join("config.json"))
     }
 
-    fn legacy_config_paths() -> Vec<PathBuf> {
-        let mut out = Vec::new();
-        if let Some(dirs) = ProjectDirs::from("com", "Kadr", "Kadr") {
-            out.push(dirs.config_dir().join("config.json"));
-        }
-        if let Some(dirs) = ProjectDirs::from("com", "KinoTVPlayer", "kinotv-player") {
-            out.push(dirs.config_dir().join("config.json"));
-        }
-        out
-    }
-
     pub fn load() -> Self {
-        let data = Self::config_path()
-            .and_then(|p| fs::read_to_string(p).ok())
-            .or_else(|| {
-                Self::legacy_config_paths()
-                    .into_iter()
-                    .find_map(|p| fs::read_to_string(p).ok())
-            });
-        let Some(data) = data else {
+        let Some(data) = Self::config_path().and_then(|p| fs::read_to_string(p).ok()) else {
             return Self::default();
         };
         let mut cfg: Self = serde_json::from_str(&data).unwrap_or_default();
@@ -467,7 +449,7 @@ mod tests {
         assert_eq!(natural_cmp("clip 2.mp4", "clip 10.mp4"), Ordering::Less);
         assert_eq!(natural_cmp("Clip_A.mkv", "clip_b.mkv"), Ordering::Less);
 
-        let dir = std::env::temp_dir().join(format!("luma_siblings_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("konus_siblings_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 

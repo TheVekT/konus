@@ -1,10 +1,10 @@
 [package]
-name = "luma"
+name = "konus"
 version = "0.4.0"
 edition = "2021"
 authors = ["TheVekT"]
 license = "GPL-3.0-or-later"
-repository = "https://github.com/TheVekT/luma"
+repository = "https://github.com/TheVekT/konus"
 description = "Minimalist Windows video player with multi-track audio mixing, non-locking playback, and lossless multi-track trimming."
 build = "build.rs"
 

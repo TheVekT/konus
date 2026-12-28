@@ -23,7 +23,7 @@ fn main() -> eframe::Result<()> {
         .as_deref()
         .map(display_title_without_ext)
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "Luma".to_string());
+        .unwrap_or_else(|| "Konus".to_string());
 
     let config = AppConfig::load();
     let icon = egui::IconData {
@@ -58,7 +58,7 @@ fn main() -> eframe::Result<()> {
     };
 
     eframe::run_native(
-        "Luma",
+        "Konus",
         native_options,
         Box::new(move |cc| Ok(Box::new(VideoPlayerApp::new(cc, config, initial_file)))),
     )

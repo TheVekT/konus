@@ -1,4 +1,4 @@
-# Downloads libmpv-2.dll and ffmpeg.exe for building or running Luma on Windows.
+# Downloads libmpv-2.dll and ffmpeg.exe for building or running Konus on Windows.
 #
 # Examples:
 #   .\scripts\download-deps.ps1
@@ -112,7 +112,7 @@ function Install-FFmpeg([string]$DestDir, [string]$TmpDir) {
 function Install-LibMpv([string]$DestDir, [string]$TmpDir) {
     Write-Host ""
     Write-Host "Downloading latest Windows libmpv (x64)..." -ForegroundColor Cyan
-    $headers = @{ "User-Agent" = "luma-deps-script" }
+    $headers = @{ "User-Agent" = "konus-deps-script" }
     $release = Invoke-RestMethod -Uri "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest" -Headers $headers
 
     $asset = $release.assets | Where-Object {
@@ -191,7 +191,7 @@ if ([string]::IsNullOrWhiteSpace($Component)) {
     }
 }
 
-$tmp = Join-Path $env:TEMP ("luma_deps_" + [System.Guid]::NewGuid().ToString("N"))
+$tmp = Join-Path $env:TEMP ("konus_deps_" + [System.Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
 try {
@@ -203,7 +203,7 @@ try {
     }
 
     Write-Host ""
-    Write-Host "Done. Place luma.exe in $TargetDir to run Luma." -ForegroundColor Green
+    Write-Host "Done. Place konus.exe in $TargetDir to run Konus." -ForegroundColor Green
 }
 finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

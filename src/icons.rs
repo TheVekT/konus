@@ -55,7 +55,7 @@ impl IconAtlas {
             size: [ATLAS_W, ATLAS_H],
             pixels,
         };
-        let texture = ctx.load_texture("luma_ui_icons", image, TextureOptions::LINEAR);
+        let texture = ctx.load_texture("konus_ui_icons", image, TextureOptions::LINEAR);
         Self { texture }
     }
 

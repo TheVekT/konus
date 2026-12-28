@@ -1448,7 +1448,7 @@ mod tests {
             return;
         };
 
-        let dir = std::env::temp_dir().join(format!("luma_mpv_e2e_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("konus_mpv_e2e_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let src = dir.join("dual_audio.mp4");
@@ -1506,7 +1506,7 @@ mod tests {
     fn mpv_reports_end_file_error_for_corrupted_video() {
         use std::time::{Duration, Instant};
 
-        let dir = std::env::temp_dir().join(format!("luma_mpv_corrupt_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("konus_mpv_corrupt_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let bad = dir.join("not_a_video.mp4");

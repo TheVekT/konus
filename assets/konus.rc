@@ -11,11 +11,11 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "TheVekT"
-            VALUE "FileDescription", "Luma Video Player"
+            VALUE "FileDescription", "Konus Video Player"
             VALUE "FileVersion", "0.4.0"
-            VALUE "InternalName", "luma"
-            VALUE "OriginalFilename", "luma.exe"
-            VALUE "ProductName", "Luma"
+            VALUE "InternalName", "konus"
+            VALUE "OriginalFilename", "konus.exe"
+            VALUE "ProductName", "Konus"
             VALUE "ProductVersion", "0.4.0"
         END
     END

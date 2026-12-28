@@ -24,7 +24,7 @@ pub enum TrimOutcome {
 }
 
 /// Maps a target video file extension to its explicit FFmpeg muxer format name.
-/// This allows writing to a `.luma_tmp` filename so Windows Explorer's thumbnail extractor
+/// This allows writing to a `.konus_tmp` filename so Windows Explorer's thumbnail extractor
 /// (`dllhost.exe`) and media indexers never lock the temporary file before atomic rename.
 pub fn ffmpeg_muxer_for_ext(path: &Path) -> Option<&'static str> {
     let ext = path.extension()?.to_str()?.to_ascii_lowercase();
@@ -88,7 +88,7 @@ pub fn find_ffmpeg() -> Option<PathBuf> {
 /// all real video streams (excluding embedded `attached_pic` thumbnails) and
 /// all audio tracks separately without re-encoding or mixing down.
 /// - Emits `-progress` updates every 50 ms (`-stats_period 0.05`) for smooth progress tracking.
-/// - Passes explicit `-f <muxer>` when `muxer_override` is set (so temp files can end in `.luma_tmp`).
+/// - Passes explicit `-f <muxer>` when `muxer_override` is set (so temp files can end in `.konus_tmp`).
 pub fn build_trim_args_with_muxer(
     input: &Path,
     output: &Path,
@@ -193,7 +193,7 @@ pub fn parse_ffmpeg_progress_line(line: &str, total_duration_sec: f64) -> Option
 }
 
 /// Builds a unique sibling temp path. When `use_opaque_ext` is true (all known video formats),
-/// uses `.luma_tmp` as the final extension so Windows Explorer thumbnailer (`dllhost.exe`)
+/// uses `.konus_tmp` as the final extension so Windows Explorer thumbnailer (`dllhost.exe`)
 /// never opens and locks the temporary file before atomic rename.
 fn make_temp_output_path(output: &Path, use_opaque_ext: bool) -> PathBuf {
     let seq = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -204,11 +204,11 @@ fn make_temp_output_path(output: &Path, use_opaque_ext: bool) -> PathBuf {
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "trim".to_string());
     let file_name = if use_opaque_ext {
-        format!(".{stem}.{pid}_{seq}.luma_tmp")
+        format!(".{stem}.{pid}_{seq}.konus_tmp")
     } else {
         match output.extension().and_then(|e| e.to_str()) {
-            Some(ext) if !ext.is_empty() => format!(".{stem}.luma_tmp_{pid}_{seq}.{ext}"),
-            _ => format!(".{stem}.{pid}_{seq}.luma_tmp"),
+            Some(ext) if !ext.is_empty() => format!(".{stem}.konus_tmp_{pid}_{seq}.{ext}"),
+            _ => format!(".{stem}.{pid}_{seq}.konus_tmp"),
         }
     };
     match output.parent() {
@@ -277,7 +277,7 @@ fn replace_file_atomic_once(src: &Path, dst: &Path) -> std::io::Result<()> {
 
 /// Runs lossless multi-track trimming while publishing progress (`0..=1000`) to `progress_permille`.
 /// Uses `-stats_period 0.05` (20 updates/sec), deadlock-free `try_wait()` cancellation,
-/// opaque `.luma_tmp` temp files (preventing Explorer thumbnailer locks), and retry-guarded
+/// opaque `.konus_tmp` temp files (preventing Explorer thumbnailer locks), and retry-guarded
 /// atomic replacement so Windows Defender scans never abort a finished trim.
 pub fn run_lossless_trim_cancellable(
     input: &Path,
@@ -433,9 +433,9 @@ mod tests {
     }
 
     #[test]
-    fn temp_path_uses_opaque_luma_tmp_ext_for_known_muxers() {
+    fn temp_path_uses_opaque_konus_tmp_ext_for_known_muxers() {
         let p = make_temp_output_path(Path::new("/tmp/my clip.mp4"), true);
-        assert_eq!(p.extension().and_then(|e| e.to_str()), Some("luma_tmp"));
+        assert_eq!(p.extension().and_then(|e| e.to_str()), Some("konus_tmp"));
     }
 
     #[test]
@@ -450,7 +450,7 @@ mod tests {
 
     #[test]
     fn rejects_overwriting_source_file() {
-        let dir = std::env::temp_dir().join(format!("luma_trim_same_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("konus_trim_same_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let src = dir.join("clip.mp4");
         std::fs::write(&src, b"dummy").unwrap();
@@ -467,7 +467,7 @@ mod tests {
             return;
         };
 
-        let dir = std::env::temp_dir().join(format!("luma_trim_e2e_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("konus_trim_e2e_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
 
@@ -537,7 +537,7 @@ mod tests {
 
     #[test]
     fn cancelled_trim_preserves_preexisting_target_file_and_cleans_temp() {
-        let dir = std::env::temp_dir().join(format!("luma_trim_cancel_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("konus_trim_cancel_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let src = dir.join("clip.mp4");

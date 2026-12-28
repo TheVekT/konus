@@ -1,4 +1,4 @@
-# Luma
+# Konus
 
 A lightweight, minimalist video player for Windows inspired by Movies & TV, built with Rust and `libmpv`.
 
@@ -22,10 +22,10 @@ English, Ukrainian, Russian, German, French, Spanish, Polish, Italian, Portugues
 
 ## Download
 
-Get the latest Windows build from [Releases](https://github.com/TheVekT/luma/releases) or the Microsoft Store:
+Get the latest Windows build from [Releases](https://github.com/TheVekT/konus/releases) or the Microsoft Store:
 
 - **Microsoft Store (MSIX)** — recommended if you want automatic updates.
-- **Installer (`setup.exe`)** — installs Luma and registers it in "Open with" and Windows Default Apps. Manual updates only.
+- **Installer (`setup.exe`)** — installs Konus and registers it in "Open with" and Windows Default Apps. Manual updates only.
 - **Portable (`portable.zip`)** — unpack and run, no installation needed. Manual updates only.
 
 All prebuilt Windows packages already include `libmpv-2.dll` and `ffmpeg.exe`.
@@ -39,14 +39,14 @@ Requires Rust (`cargo`).
 ```powershell
 cargo build --release
 powershell -ExecutionPolicy Bypass -File scripts\download-deps.ps1 -Component all -TargetDir dist
-Copy-Item target\release\luma.exe dist\
+Copy-Item target\release\konus.exe dist\
 ```
 
 `scripts\download-deps.ps1` downloads `libmpv-2.dll` and `ffmpeg.exe` into `dist\`.
 
 ### Linux
 
-Luma can also be built and run on Linux (X11 and Wayland) if `libmpv2` (`libmpv.so.2`) and `ffmpeg` are installed:
+Konus can also be built and run on Linux (X11 and Wayland) if `libmpv2` (`libmpv.so.2`) and `ffmpeg` are installed:
 
 ```bash
 cargo build --release

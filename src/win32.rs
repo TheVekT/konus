@@ -963,7 +963,7 @@ mod tests {
     #[test]
     fn recycle_bin_moves_file_into_xdg_trash_with_metadata() {
         let base = std::env::temp_dir().join(format!(
-            "luma_trash_test_{}",
+            "konus_trash_test_{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&base);

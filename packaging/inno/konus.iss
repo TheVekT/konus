@@ -10,11 +10,11 @@
   #define OutputDir "..\..\build_out"
 #endif
 
-#define MyAppName "Luma"
+#define MyAppName "Konus"
 #define MyAppPublisher "TheVekT"
-#define MyAppURL "https://github.com/TheVekT/luma"
-#define MyAppExeName "luma.exe"
-#define MyAppProgId "Luma.VideoFile"
+#define MyAppURL "https://github.com/TheVekT/konus"
+#define MyAppExeName "konus.exe"
+#define MyAppProgId "Konus.VideoFile"
 
 [Setup]
 AppId={{62C298B8-FE14-4BA6-9D2F-1D670904330F}
@@ -34,7 +34,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#OutputDir}
-OutputBaseFilename=Luma-v{#MyAppVersion}-win64-setup
+OutputBaseFilename=Konus-v{#MyAppVersion}-win64-setup
 SetupIconFile=..\..\assets\icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/ultra64
@@ -60,7 +60,7 @@ Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#SourceDir}\luma.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\konus.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\libmpv-2.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
@@ -71,8 +71,8 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Registry]
-; ProgID for Luma video files
-Root: HKA; Subkey: "Software\Classes\{#MyAppProgId}"; ValueType: string; ValueName: ""; ValueData: "Luma Video File"; Flags: uninsdeletekey
+; ProgID for Konus video files
+Root: HKA; Subkey: "Software\Classes\{#MyAppProgId}"; ValueType: string; ValueName: ""; ValueData: "Konus Video File"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\{#MyAppProgId}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"
 Root: HKA; Subkey: "Software\Classes\{#MyAppProgId}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
 

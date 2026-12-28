@@ -1,9 +1,9 @@
-Luma — Third-Party Software Notices
-===================================
+Konus — Third-Party Software Notices
+====================================
 
-Luma is licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).
+Konus is licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).
 See the accompanying LICENSE file for the full license text.
-Source code: https://github.com/TheVekT/luma
+Source code: https://github.com/TheVekT/konus
 
 Prebuilt Windows releases bundle the following third-party binaries:
 
@@ -20,7 +20,7 @@ Prebuilt Windows releases bundle the following third-party binaries:
    - Windows build source: https://github.com/BtbN/FFmpeg-Builds
    - Build artifact: {{FFMPEG_SOURCE_URL}}
 
-Rust crate dependencies (compiled into luma.exe):
+Rust crate dependencies (compiled into konus.exe):
    - eframe / egui (MIT OR Apache-2.0) — https://github.com/emilk/egui
    - glow (MIT OR Apache-2.0) — https://github.com/grovesNL/glow
    - libloading (ISC) — https://github.com/nagisa/rust_libloading

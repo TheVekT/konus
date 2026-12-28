@@ -229,7 +229,7 @@ pub fn paint_fluent_tooltip(
     let a = |v: u8| ((v as f32) * alpha).clamp(0.0, 255.0) as u8;
     let painter = ctx.layer_painter(LayerId::new(
         Order::Tooltip,
-        egui::Id::new("luma_fluent_tooltip"),
+        egui::Id::new("konus_fluent_tooltip"),
     ));
 
     let font = FontId::proportional(11.5);
@@ -343,7 +343,7 @@ fn windows_fonts_dir() -> PathBuf {
 /// Loads the native OS UI font from `%WINDIR%\Fonts` (with conditional CJK fallback
 /// including both Simplified `msyh.ttc` and Traditional `msjh.ttc` for `Lang::Zh`).
 /// Installs into both `Proportional` and `Monospace` families since `egui`'s embedded
-/// `default_fonts` are disabled to keep `luma.exe` lean.
+/// `default_fonts` are disabled to keep `konus.exe` lean.
 pub fn install_system_font(ctx: &egui::Context, lang: Lang) {
     let primary_candidates: Vec<PathBuf> = if cfg!(windows) {
         let dir = windows_fonts_dir();

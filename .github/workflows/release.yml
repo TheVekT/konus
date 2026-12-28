@@ -69,8 +69,8 @@ jobs:
           "msix_version=$msixVer" >> $env:GITHUB_OUTPUT
           "rc_version=$rcVer" >> $env:GITHUB_OUTPUT
 
-          # Sync Windows PE VERSIONINFO in assets/luma.rc with the release version.
-          $rcPath = "assets/luma.rc"
+          # Sync Windows PE VERSIONINFO in assets/konus.rc with the release version.
+          $rcPath = "assets/konus.rc"
           $rc = Get-Content -Raw -Path $rcPath
           $rc = $rc -replace 'FILEVERSION\s+\d+,\d+,\d+,\d+', "FILEVERSION $rcVer"
           $rc = $rc -replace 'PRODUCTVERSION\s+\d+,\d+,\d+,\d+', "PRODUCTVERSION $rcVer"
@@ -84,7 +84,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Build luma.exe (release)
+      - name: Build konus.exe (release)
         run: cargo build --release --locked
 
       - name: Stage binaries and download libmpv + FFmpeg
@@ -96,14 +96,14 @@ jobs:
           $ProgressPreference = 'SilentlyContinue'
 
           $staging = Join-Path $PWD "staging"
-          $tmp = Join-Path $env:RUNNER_TEMP "luma-deps"
+          $tmp = Join-Path $env:RUNNER_TEMP "konus-deps"
           New-Item -ItemType Directory -Force -Path $staging, $tmp | Out-Null
 
-          Copy-Item "target\release\luma.exe" (Join-Path $staging "luma.exe") -Force
+          Copy-Item "target\release\konus.exe" (Join-Path $staging "konus.exe") -Force
           Copy-Item "LICENSE" (Join-Path $staging "LICENSE") -Force
 
           $headers = @{
-            "User-Agent" = "luma-release-ci"
+            "User-Agent" = "konus-release-ci"
             "Authorization" = "Bearer $env:GH_TOKEN"
           }
 
@@ -168,7 +168,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $outDir = Join-Path $PWD "build_out"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-          $zipPath = Join-Path $outDir "Luma-v$($env:VERSION)-win64-portable.zip"
+          $zipPath = Join-Path $outDir "Konus-v$($env:VERSION)-win64-portable.zip"
           & 7z a -tzip -mx=9 $zipPath ".\staging\*" | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "Failed to create portable ZIP." }
 
@@ -187,7 +187,7 @@ jobs:
 
           $srcDir = Join-Path $PWD "staging"
           $outDir = Join-Path $PWD "build_out"
-          & $iscc "/DMyAppVersion=$($env:VERSION)" "/DSourceDir=$srcDir" "/DOutputDir=$outDir" "packaging\inno\luma.iss"
+          & $iscc "/DMyAppVersion=$($env:VERSION)" "/DSourceDir=$srcDir" "/DOutputDir=$outDir" "packaging\inno\konus.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
 
       - name: Build MSIX Package
@@ -206,7 +206,7 @@ jobs:
           Copy-Item "staging\*" $msixStage -Force
           Copy-Item "packaging\msix\Assets" (Join-Path $msixStage "Assets") -Recurse -Force
 
-          $identityName = if ([string]::IsNullOrWhiteSpace($env:IDENTITY_NAME)) { "TheVekT.Luma" } else { $env:IDENTITY_NAME.Trim() }
+          $identityName = if ([string]::IsNullOrWhiteSpace($env:IDENTITY_NAME)) { "TheVekT.KonusVideoPlayer" } else { $env:IDENTITY_NAME.Trim() }
           $publisher = if ([string]::IsNullOrWhiteSpace($env:PUBLISHER)) { "CN=TheVekT" } else { $env:PUBLISHER.Trim() }
           $pubDisplay = if ([string]::IsNullOrWhiteSpace($env:PUBLISHER_DISPLAY_NAME)) { "TheVekT" } else { $env:PUBLISHER_DISPLAY_NAME.Trim() }
 
@@ -225,7 +225,7 @@ jobs:
             Select-Object -First 1
           if (-not $makeappx) { throw "Windows SDK makeappx.exe not found." }
 
-          $outMsix = Join-Path $PWD "build_out\Luma-v$($env:VERSION)-win64.msix"
+          $outMsix = Join-Path $PWD "build_out\Konus-v$($env:VERSION)-win64.msix"
           & $makeappx.FullName pack /v /o /d $msixStage /p $outMsix
           if ($LASTEXITCODE -ne 0) { throw "makeappx.exe failed." }
 
@@ -244,7 +244,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: luma-win64-${{ steps.ver.outputs.tag }}
+          name: konus-win64-${{ steps.ver.outputs.tag }}
           path: build_out/*
 
       - name: Publish GitHub Release
@@ -252,7 +252,7 @@ jobs:
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Luma ${{ steps.ver.outputs.tag }}
+          name: Konus ${{ steps.ver.outputs.tag }}
           generate_release_notes: true
           files: build_out/*
 
@@ -317,6 +317,6 @@ jobs:
             --clientSecret $env:MSSTORE_CLIENT_SECRET
           if ($LASTEXITCODE -ne 0) { throw "msstore reconfigure failed." }
 
-          $msixPath = Join-Path $PWD "build_out\Luma-v$($env:VERSION)-win64.msix"
+          $msixPath = Join-Path $PWD "build_out\Konus-v$($env:VERSION)-win64.msix"
           msstore publish $msixPath -id $env:MSSTORE_APP_ID
           if ($LASTEXITCODE -ne 0) { throw "msstore publish failed." }

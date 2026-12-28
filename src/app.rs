@@ -564,7 +564,7 @@ impl VideoPlayerApp {
         paused_at_pos: Option<f64>,
     ) {
         let s = tr();
-        // Resolve relative CLI paths (e.g. `luma.exe clip.mp4`) so `parent()` is always valid.
+        // Resolve relative CLI paths (e.g. `konus.exe clip.mp4`) so `parent()` is always valid.
         let path = if raw_path.is_relative() {
             std::env::current_dir()
                 .map(|cwd| cwd.join(&raw_path))
@@ -1286,7 +1286,7 @@ impl VideoPlayerApp {
                     self.scrub_preview_pos = None;
                     self.ui_manually_hidden = false;
                     self.manual_hide_mouse_pos = None;
-                    ctx.send_viewport_cmd(ViewportCommand::Title("Luma".to_owned()));
+                    ctx.send_viewport_cmd(ViewportCommand::Title("Konus".to_owned()));
                 }
                 self.show_toast(format!("{}: {file_name}", tr().toast_deleted_prefix), false);
             }
