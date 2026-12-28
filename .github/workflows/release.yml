@@ -207,7 +207,7 @@ jobs:
           Copy-Item "packaging\msix\Assets" (Join-Path $msixStage "Assets") -Recurse -Force
 
           $identityName = if ([string]::IsNullOrWhiteSpace($env:IDENTITY_NAME)) { "TheVekT.KonusVideoPlayer" } else { $env:IDENTITY_NAME.Trim() }
-          $publisher = if ([string]::IsNullOrWhiteSpace($env:PUBLISHER)) { "CN=TheVekT" } else { $env:PUBLISHER.Trim() }
+          $publisher = if ([string]::IsNullOrWhiteSpace($env:PUBLISHER)) { "CN=53E3C8D1-7371-45B4-92BD-7DD4AF393925" } else { $env:PUBLISHER.Trim() }
           $pubDisplay = if ([string]::IsNullOrWhiteSpace($env:PUBLISHER_DISPLAY_NAME)) { "TheVekT" } else { $env:PUBLISHER_DISPLAY_NAME.Trim() }
 
           $esc = { param($v) [System.Security.SecurityElement]::Escape($v) }
