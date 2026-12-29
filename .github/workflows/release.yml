@@ -245,8 +245,9 @@ jobs:
           }
 
           # Sanity-check staged ffmpeg.exe loads all shared DLLs cleanly on Windows.
-          & (Join-Path $staging "ffmpeg.exe") -version | Select-Object -First 2
-          if ($LASTEXITCODE -ne 0) { throw "Staged ffmpeg.exe failed to start!" }
+          $ffVer = & (Join-Path $staging "ffmpeg.exe") -version
+          if ($LASTEXITCODE -ne 0) { throw "Staged ffmpeg.exe failed to start (exit $LASTEXITCODE)!" }
+          $ffVer | Select-Object -First 2
 
           # Record exact dependency provenance in THIRD_PARTY_NOTICES.txt.
           $notices = Get-Content -Raw -Path "THIRD_PARTY_NOTICES.txt"
