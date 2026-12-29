@@ -1,6 +1,11 @@
 # Builds Windows release packages (Portable ZIP, Inno Setup installer, MSIX)
 # and attaches them to a GitHub Release.
 #
+# Runtime dependencies:
+#   By default, pulls the slim prebuilt Windows x64 runtime bundle
+#   (konus-deps-win64.zip) built by .github/workflows/build-deps.yml from the
+#   repository release tagged `deps-v1` (or vars.KONUS_DEPS_TAG).
+#
 # To enable automatic Microsoft Store publishing, add the following in
 # Settings -> Secrets and variables -> Actions:
 #
@@ -29,6 +34,19 @@ on:
       version:
         description: 'Release version (e.g. 0.4.0 or v0.4.0)'
         required: true
+        type: string
+      deps_source:
+        description: 'Runtime dependency source'
+        required: false
+        default: 'custom'
+        type: choice
+        options:
+          - custom
+          - upstream
+      deps_tag:
+        description: 'Custom deps release tag (used when deps_source=custom)'
+        required: false
+        default: 'deps-v1'
         type: string
       publish_to_store:
         description: 'Publish MSIX to Microsoft Store (if configured)'
@@ -87,10 +105,14 @@ jobs:
       - name: Build konus.exe (release)
         run: cargo build --release --locked
 
-      - name: Stage binaries and download libmpv + FFmpeg
+      - name: Stage binaries and download runtime dependencies
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DEPS_SOURCE: ${{ inputs.deps_source || 'custom' }}
+          INPUT_DEPS_TAG: ${{ inputs.deps_tag }}
+          VAR_DEPS_TAG: ${{ vars.KONUS_DEPS_TAG }}
         run: |
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
@@ -107,58 +129,133 @@ jobs:
             "Authorization" = "Bearer $env:GH_TOKEN"
           }
 
-          # 1. Download libmpv-2.dll from shinchiro/mpv-winbuild-cmake (standard x86_64, non-v3 for wide CPU support)
-          $mpvRel = Invoke-RestMethod -Uri "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest" -Headers $headers
-          $mpvAsset = $mpvRel.assets | Where-Object {
-            $_.name -match '^mpv-dev-x86_64-\d+.*\.7z$' -and $_.name -notmatch 'v3'
-          } | Select-Object -First 1
-          if (-not $mpvAsset) {
-            $mpvAsset = $mpvRel.assets | Where-Object { $_.name -match '^mpv-dev-x86_64-.*\.7z$' } | Select-Object -First 1
+          $depsSourceUrl = ""
+          $depsVersions = ""
+
+          if ($env:DEPS_SOURCE -eq 'custom') {
+            $depsTag = if (-not [string]::IsNullOrWhiteSpace($env:INPUT_DEPS_TAG)) {
+              $env:INPUT_DEPS_TAG.Trim()
+            } elseif (-not [string]::IsNullOrWhiteSpace($env:VAR_DEPS_TAG)) {
+              $env:VAR_DEPS_TAG.Trim()
+            } else {
+              "deps-v1"
+            }
+
+            Write-Host "Fetching custom slim runtime bundle from $($env:GITHUB_REPOSITORY) tag '$depsTag'..."
+            try {
+              $rel = Invoke-RestMethod `
+                -Uri "https://api.github.com/repos/$($env:GITHUB_REPOSITORY)/releases/tags/$depsTag" `
+                -Headers $headers
+            } catch {
+              throw "Could not find deps release '$depsTag' in $($env:GITHUB_REPOSITORY). Run the 'Build Windows Deps' workflow first, or re-run Release with deps_source=upstream. Original error: $($_.Exception.Message)"
+            }
+
+            $zipAsset = $rel.assets | Where-Object { $_.name -eq 'konus-deps-win64.zip' } | Select-Object -First 1
+            if (-not $zipAsset) {
+              throw "konus-deps-win64.zip asset not found in release '$depsTag'."
+            }
+
+            $zipPath = Join-Path $tmp "konus-deps-win64.zip"
+            $dlHeaders = @{
+              "User-Agent" = "konus-release-ci"
+              "Authorization" = "Bearer $env:GH_TOKEN"
+              "Accept" = "application/octet-stream"
+            }
+            Invoke-WebRequest -Uri $zipAsset.url -Headers $dlHeaders -OutFile $zipPath -UseBasicParsing
+
+            # Verify SHA-256 against SHA256SUMS.txt if present in the deps release.
+            $sumsAsset = $rel.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
+            if ($sumsAsset) {
+              $sumsPath = Join-Path $tmp "SHA256SUMS.txt"
+              Invoke-WebRequest -Uri $sumsAsset.url -Headers $dlHeaders -OutFile $sumsPath -UseBasicParsing
+              $expectedLine = (Get-Content -Path $sumsPath) | Where-Object { $_ -match '\bkonus-deps-win64\.zip$' } | Select-Object -First 1
+              if ($expectedLine) {
+                $expectedHash = ($expectedLine -split '\s+')[0].Trim().ToLowerInvariant()
+                $actualHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($actualHash -ne $expectedHash) {
+                  throw "SHA-256 mismatch for konus-deps-win64.zip (expected $expectedHash, got $actualHash)"
+                }
+                Write-Host "Verified SHA-256 of konus-deps-win64.zip: $actualHash"
+              }
+            }
+
+            $extractDir = Join-Path $tmp "slim"
+            Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+
+            $runtimeFiles = Get-ChildItem -Path $extractDir -File | Where-Object { $_.Extension -in @('.dll', '.exe') }
+            if (-not $runtimeFiles) { throw "No .dll/.exe files found in konus-deps-win64.zip." }
+            foreach ($f in $runtimeFiles) {
+              Copy-Item $f.FullName (Join-Path $staging $f.Name) -Force
+            }
+
+            if (-not (Test-Path (Join-Path $staging "libmpv-2.dll"))) {
+              throw "libmpv-2.dll missing from konus-deps-win64.zip"
+            }
+            if (-not (Test-Path (Join-Path $staging "ffmpeg.exe"))) {
+              throw "ffmpeg.exe missing from konus-deps-win64.zip"
+            }
+
+            $verFile = Join-Path $extractDir "DEPS_VERSIONS.txt"
+            $depsVersions = if (Test-Path $verFile) { (Get-Content -Raw -Path $verFile).Trim() } else { "Custom slim bundle ($depsTag)" }
+            $depsSourceUrl = $rel.html_url
+          } else {
+            Write-Host "Downloading full upstream builds (shinchiro libmpv + BtbN FFmpeg)..."
+
+            $mpvRel = Invoke-RestMethod -Uri "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest" -Headers $headers
+            $mpvAsset = $mpvRel.assets | Where-Object {
+              $_.name -match '^mpv-dev-x86_64-\d+.*\.7z$' -and $_.name -notmatch 'v3'
+            } | Select-Object -First 1
+            if (-not $mpvAsset) {
+              $mpvAsset = $mpvRel.assets | Where-Object { $_.name -match '^mpv-dev-x86_64-.*\.7z$' } | Select-Object -First 1
+            }
+            if (-not $mpvAsset) { throw "Could not find mpv-dev-x86_64-*.7z asset." }
+
+            $mpvArchive = Join-Path $tmp $mpvAsset.name
+            Invoke-WebRequest -Uri $mpvAsset.browser_download_url -OutFile $mpvArchive -UseBasicParsing
+            $mpvExtract = Join-Path $tmp "mpv"
+            & 7z x $mpvArchive "-o$mpvExtract" -y | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "7z extraction failed for $($mpvAsset.name)" }
+
+            $mpvDll = Get-ChildItem -Path $mpvExtract -Recurse -Filter "libmpv-2.dll" | Select-Object -First 1
+            if (-not $mpvDll) {
+              $mpvDll = Get-ChildItem -Path $mpvExtract -Recurse -Filter "mpv-2.dll" | Select-Object -First 1
+            }
+            if (-not $mpvDll) { throw "libmpv-2.dll not found in archive." }
+            Copy-Item $mpvDll.FullName (Join-Path $staging "libmpv-2.dll") -Force
+
+            $ffRel = Invoke-RestMethod -Uri "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest" -Headers $headers
+            $ffAsset = $ffRel.assets | Where-Object { $_.name -eq 'ffmpeg-master-latest-win64-gpl.zip' } | Select-Object -First 1
+            if (-not $ffAsset) {
+              $ffAsset = $ffRel.assets | Where-Object { $_.name -match 'win64-gpl\.zip$' } | Select-Object -First 1
+            }
+            if (-not $ffAsset) { throw "Could not find win64-gpl FFmpeg archive." }
+
+            $ffArchive = Join-Path $tmp $ffAsset.name
+            Invoke-WebRequest -Uri $ffAsset.browser_download_url -OutFile $ffArchive -UseBasicParsing
+            $ffExtract = Join-Path $tmp "ffmpeg"
+            & 7z x $ffArchive "-o$ffExtract" -y | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "7z extraction failed for $($ffAsset.name)" }
+
+            $ffExe = Get-ChildItem -Path $ffExtract -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
+            if (-not $ffExe) { throw "ffmpeg.exe not found in archive." }
+            Copy-Item $ffExe.FullName (Join-Path $staging "ffmpeg.exe") -Force
+
+            $depsSourceUrl = "$($mpvRel.html_url) + $($ffRel.html_url)"
+            $depsVersions = "Upstream shinchiro libmpv ($($mpvAsset.name)) + BtbN FFmpeg ($($ffAsset.name))"
           }
-          if (-not $mpvAsset) { throw "Could not find mpv-dev-x86_64-*.7z asset." }
 
-          $mpvArchive = Join-Path $tmp $mpvAsset.name
-          Write-Host "Downloading $($mpvAsset.browser_download_url)"
-          Invoke-WebRequest -Uri $mpvAsset.browser_download_url -OutFile $mpvArchive -UseBasicParsing
+          # Sanity-check staged ffmpeg.exe loads all shared DLLs cleanly on Windows.
+          & (Join-Path $staging "ffmpeg.exe") -version | Select-Object -First 2
+          if ($LASTEXITCODE -ne 0) { throw "Staged ffmpeg.exe failed to start!" }
 
-          $mpvExtract = Join-Path $tmp "mpv"
-          & 7z x $mpvArchive "-o$mpvExtract" -y | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "7z extraction failed for $($mpvAsset.name)" }
-
-          $mpvDll = Get-ChildItem -Path $mpvExtract -Recurse -Filter "libmpv-2.dll" | Select-Object -First 1
-          if (-not $mpvDll) {
-            $mpvDll = Get-ChildItem -Path $mpvExtract -Recurse -Filter "mpv-2.dll" | Select-Object -First 1
-          }
-          if (-not $mpvDll) { throw "libmpv-2.dll not found in archive." }
-          Copy-Item $mpvDll.FullName (Join-Path $staging "libmpv-2.dll") -Force
-
-          # 2. Download ffmpeg.exe from BtbN/FFmpeg-Builds (GPL x64)
-          $ffRel = Invoke-RestMethod -Uri "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest" -Headers $headers
-          $ffAsset = $ffRel.assets | Where-Object { $_.name -eq 'ffmpeg-master-latest-win64-gpl.zip' } | Select-Object -First 1
-          if (-not $ffAsset) {
-            $ffAsset = $ffRel.assets | Where-Object { $_.name -match 'win64-gpl\.zip$' } | Select-Object -First 1
-          }
-          if (-not $ffAsset) { throw "Could not find win64-gpl FFmpeg archive." }
-
-          $ffArchive = Join-Path $tmp $ffAsset.name
-          Write-Host "Downloading $($ffAsset.browser_download_url)"
-          Invoke-WebRequest -Uri $ffAsset.browser_download_url -OutFile $ffArchive -UseBasicParsing
-
-          $ffExtract = Join-Path $tmp "ffmpeg"
-          & 7z x $ffArchive "-o$ffExtract" -y | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "7z extraction failed for $($ffAsset.name)" }
-
-          $ffExe = Get-ChildItem -Path $ffExtract -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
-          if (-not $ffExe) { throw "ffmpeg.exe not found in archive." }
-          Copy-Item $ffExe.FullName (Join-Path $staging "ffmpeg.exe") -Force
-
-          # 3. Record exact upstream release URLs in THIRD_PARTY_NOTICES.txt
+          # Record exact dependency provenance in THIRD_PARTY_NOTICES.txt.
           $notices = Get-Content -Raw -Path "THIRD_PARTY_NOTICES.txt"
-          $notices = $notices.Replace("{{MPV_SOURCE_URL}}", $mpvRel.html_url)
-          $notices = $notices.Replace("{{FFMPEG_SOURCE_URL}}", $ffRel.html_url)
+          $notices = $notices.Replace("{{DEPS_SOURCE_URL}}", $depsSourceUrl)
+          $notices = $notices.Replace("{{DEPS_VERSIONS}}", $depsVersions)
           Set-Content -Path (Join-Path $staging "THIRD_PARTY_NOTICES.txt") -Value $notices -NoNewline
 
-          Get-ChildItem $staging
+          Write-Host "Staged release files:"
+          Get-ChildItem $staging | Format-Table Name, @{Name='SizeMB';Expression={[math]::Round($_.Length / 1MB, 2)}} -AutoSize
 
       - name: Build Portable ZIP
         shell: pwsh

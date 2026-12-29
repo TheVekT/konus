@@ -474,21 +474,25 @@ mod tests {
         let src = dir.join("Counter-strike 2 2026.12.07 - 00.10.11.02.DVR.mp4");
         let dst_no_ext = dir.join("Counter-strike 2 2026.12.07 - 00.10.11.02.DVR - Trim");
 
-        let status = Command::new(&ffmpeg)
-            .args([
-                "-y", "-hide_banner", "-loglevel", "error",
-                "-f", "lavfi", "-i", "testsrc=duration=10:size=320x240:rate=30",
-                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=10",
-                "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=44100:duration=10",
-                "-map", "0:v", "-map", "1:a", "-map", "2:a",
-                "-c:v", "libx264", "-preset", "ultrafast", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
-                "-c:a:0", "aac", "-ac:a:0", "2",
-                "-c:a:1", "aac", "-ac:a:1", "1",
-            ])
-            .arg(&src)
-            .status()
-            .expect("failed to generate synthetic 2-track mp4");
-        assert!(status.success(), "ffmpeg synthetic clip generation failed");
+        if let Ok(fixture) = std::env::var("KONUS_TEST_SAMPLE_MP4") {
+            std::fs::copy(&fixture, &src).expect("failed to copy KONUS_TEST_SAMPLE_MP4");
+        } else {
+            let status = Command::new(&ffmpeg)
+                .args([
+                    "-y", "-hide_banner", "-loglevel", "error",
+                    "-f", "lavfi", "-i", "testsrc=duration=10:size=320x240:rate=30",
+                    "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=10",
+                    "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=44100:duration=10",
+                    "-map", "0:v", "-map", "1:a", "-map", "2:a",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
+                    "-c:a:0", "aac", "-ac:a:0", "2",
+                    "-c:a:1", "aac", "-ac:a:1", "1",
+                ])
+                .arg(&src)
+                .status()
+                .expect("failed to generate synthetic 2-track mp4");
+            assert!(status.success(), "ffmpeg synthetic clip generation failed");
+        }
 
         let progress = Arc::new(AtomicU32::new(0));
         let cancel = Arc::new(AtomicBool::new(false));
@@ -508,7 +512,7 @@ mod tests {
         assert!(dst.is_file(), "trimmed file should exist");
         assert_eq!(progress.load(Ordering::Acquire), 1000, "progress should end at 100%");
 
-        let out = Command::new("ffprobe")
+        if let Ok(out) = Command::new("ffprobe")
             .args([
                 "-v", "error",
                 "-show_entries", "stream=codec_type,codec_name,channels",
@@ -517,20 +521,41 @@ mod tests {
             ])
             .arg(&dst)
             .output()
-            .expect("ffprobe failed");
-        assert!(out.status.success());
+        {
+            assert!(out.status.success());
+            let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+            let streams = json["streams"].as_array().unwrap();
+            let video_count = streams.iter().filter(|s| s["codec_type"] == "video").count();
+            let audio_streams: Vec<_> = streams.iter().filter(|s| s["codec_type"] == "audio").collect();
+            assert_eq!(video_count, 1, "expected 1 video stream");
+            assert_eq!(audio_streams.len(), 2, "expected BOTH audio streams preserved separately");
+            assert_eq!(audio_streams[0]["channels"], 2);
+            assert_eq!(audio_streams[1]["channels"], 1);
 
-        let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-        let streams = json["streams"].as_array().unwrap();
-        let video_count = streams.iter().filter(|s| s["codec_type"] == "video").count();
-        let audio_streams: Vec<_> = streams.iter().filter(|s| s["codec_type"] == "audio").collect();
-        assert_eq!(video_count, 1, "expected 1 video stream");
-        assert_eq!(audio_streams.len(), 2, "expected BOTH audio streams preserved separately");
-        assert_eq!(audio_streams[0]["channels"], 2);
-        assert_eq!(audio_streams[1]["channels"], 1);
-
-        let dur: f64 = json["format"]["duration"].as_str().unwrap().parse().unwrap();
-        assert!((4.0..=6.2).contains(&dur), "unexpected trimmed duration: {dur}");
+            let dur: f64 = json["format"]["duration"].as_str().unwrap().parse().unwrap();
+            assert!((4.0..=6.2).contains(&dur), "unexpected trimmed duration: {dur}");
+        } else {
+            // Verify trimmed clip with libmpv when ffprobe is not bundled.
+            let mut player = crate::player::MpvPlayer::new(80.0).expect("load libmpv to verify trim");
+            player.set_property_string("ao", "null");
+            player.set_property_string("vo", "null");
+            player.open_file_paused_at(&dst, 0.0).expect("open trimmed file");
+            let deadline = std::time::Instant::now() + Duration::from_secs(5);
+            while std::time::Instant::now() < deadline {
+                player.poll_events();
+                if player.state.file_loaded && player.state.duration > 1.0 && player.state.audio_track_count == 2 {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(25));
+            }
+            assert!(player.state.file_loaded, "trimmed file should load cleanly");
+            assert_eq!(player.state.audio_track_count, 2, "expected BOTH audio tracks preserved");
+            assert!(
+                (4.0..=6.2).contains(&player.state.duration),
+                "unexpected trimmed duration: {}",
+                player.state.duration
+            );
+        }
 
         let _ = std::fs::remove_dir_all(&dir);
     }

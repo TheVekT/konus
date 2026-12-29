@@ -1,0 +1,219 @@
+# Cross-compiles slim Windows x64 runtime dependencies for Konus:
+#   - Shared FFmpeg DLLs (no encoders, no network, no unused filters/codecs)
+#   - Thin dynamically-linked ffmpeg.exe reusing the shared FFmpeg DLLs
+#   - Slim OpenGL-only libmpv-2.dll (no Vulkan, shaderc, Lua, DVD/Blu-ray, etc.)
+#
+# After building on Ubuntu, verifies the bundle on a real Windows runner by
+# running ffmpeg.exe and Konus's full E2E test suite, then publishes
+# konus-deps-win64.zip as a pre-release asset (so it never hijacks "Latest").
+
+name: Build Windows Deps
+
+on:
+  workflow_dispatch:
+    inputs:
+      deps_tag:
+        description: 'Release tag for the dependency bundle (e.g. deps-v1)'
+        required: true
+        default: 'deps-v1'
+        type: string
+      mpv_tag:
+        description: 'mpv git tag'
+        required: false
+        default: 'v0.42.0'
+        type: string
+      ffmpeg_tag:
+        description: 'FFmpeg git tag'
+        required: false
+        default: 'n8.1.4'
+        type: string
+      libplacebo_tag:
+        description: 'libplacebo git tag'
+        required: false
+        default: 'v7.387.0'
+        type: string
+      dav1d_tag:
+        description: 'dav1d git tag'
+        required: false
+        default: '1.6.0'
+        type: string
+      publish_release:
+        description: 'Publish bundle to GitHub Releases after Windows verification'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Cross-compile Slim Deps (Windows x64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install cross-compilation toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            mingw-w64 \
+            meson \
+            ninja-build \
+            nasm \
+            pkg-config \
+            python3-jinja2 \
+            zip \
+            ffmpeg
+
+      - name: Build slim Windows x64 FFmpeg + libmpv bundle
+        env:
+          OUT_DIR: ${{ github.workspace }}/deps-out
+          WORK_DIR: ${{ runner.temp }}/konus-deps-build
+          MPV_TAG: ${{ inputs.mpv_tag }}
+          FFMPEG_TAG: ${{ inputs.ffmpeg_tag }}
+          LIBPLACEBO_TAG: ${{ inputs.libplacebo_tag }}
+          DAV1D_TAG: ${{ inputs.dav1d_tag }}
+        run: |
+          chmod +x scripts/build-deps-win64.sh
+          ./scripts/build-deps-win64.sh
+
+      - name: Generate 2-track MP4 test fixture for Windows verification
+        run: |
+          mkdir -p test-fixture
+          ffmpeg -y -hide_banner -loglevel error \
+            -f lavfi -i testsrc=duration=10:size=320x240:rate=30 \
+            -f lavfi -i sine=frequency=440:sample_rate=48000:duration=10 \
+            -f lavfi -i sine=frequency=880:sample_rate=44100:duration=10 \
+            -map 0:v -map 1:a -map 2:a \
+            -c:v libx264 -preset ultrafast -g 60 -keyint_min 60 -sc_threshold 0 \
+            -c:a:0 aac -ac:a:0 2 \
+            -c:a:1 aac -ac:a:1 1 \
+            -movflags +faststart \
+            test-fixture/sample_2track.mp4
+          ls -lh test-fixture/sample_2track.mp4
+
+      - name: Upload built deps artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: konus-deps-win64
+          path: |
+            deps-out/konus-deps-win64.zip
+            deps-out/DEPS_VERSIONS.txt
+            deps-out/SHA256SUMS.txt
+          retention-days: 7
+
+      - name: Upload test fixture artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: konus-test-fixture
+          path: test-fixture/sample_2track.mp4
+          retention-days: 1
+
+  verify-windows:
+    name: Verify Deps on Windows x64
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download built deps and test fixture
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Smoke-test slim ffmpeg.exe and shared DLL loading
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $PWD "deps-stage"
+          Expand-Archive -Path "artifacts\konus-deps-win64\konus-deps-win64.zip" -DestinationPath $stage -Force
+          Get-ChildItem $stage
+
+          $ffmpeg = Join-Path $stage "ffmpeg.exe"
+          & $ffmpeg -version
+          if ($LASTEXITCODE -ne 0) { throw "ffmpeg.exe failed to run (exit $LASTEXITCODE)" }
+
+          $filters = (& $ffmpeg -hide_banner -filters) -join "`n"
+          foreach ($f in @("amix", "alimiter", "aresample", "aformat")) {
+            if ($filters -notmatch "\b$f\b") { throw "Required filter '$f' missing from slim FFmpeg!" }
+          }
+
+          $muxers = (& $ffmpeg -hide_banner -muxers) -join "`n"
+          foreach ($m in @("mp4", "mov", "matroska", "webm", "avi", "flv", "mpegts", "mpeg", "asf", "ogg", "3gp")) {
+            if ($muxers -notmatch "\b$m\b") { throw "Required muxer '$m' missing from slim FFmpeg!" }
+          }
+
+          $fixture = Resolve-Path "artifacts\konus-test-fixture\sample_2track.mp4"
+          $outTrim = Join-Path $env:RUNNER_TEMP "smoke_trim.mp4"
+          $progOut = & $ffmpeg -y -hide_banner -loglevel error -nostats -stats_period 0.05 -progress pipe:1 `
+            -ss 2.000 -to 6.000 -i $fixture.Path -map 0:V? -map 0:a? -c copy `
+            -avoid_negative_ts make_zero -movflags +faststart -f mp4 $outTrim
+          if ($LASTEXITCODE -ne 0) { throw "Slim ffmpeg lossless trim failed (exit $LASTEXITCODE)" }
+          if (-not (Test-Path $outTrim) -or (Get-Item $outTrim).Length -lt 1024) {
+            throw "Trimmed smoke test file missing or too small."
+          }
+          if (($progOut -join "`n") -notmatch "progress=end") {
+            throw "Expected progress=end from slim ffmpeg -progress pipe:1"
+          }
+          Write-Host "Slim ffmpeg.exe smoke test passed."
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run full Konus E2E test suite against slim libmpv + ffmpeg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = (Resolve-Path "deps-stage").Path
+
+          $testExes = cargo test --no-run --locked --message-format=json | ForEach-Object {
+            try {
+              $msg = $_ | ConvertFrom-Json
+              if ($msg.reason -eq 'compiler-artifact' -and $msg.profile.test -and $msg.executable) {
+                $msg.executable
+              }
+            } catch {}
+          } | Select-Object -Unique
+
+          if (-not $testExes) {
+            throw "Could not locate compiled Konus test executable from cargo JSON output."
+          }
+
+          foreach ($exe in $testExes) {
+            $exeDir = Split-Path -Parent $exe
+            Write-Host "Staging slim runtime into test binary dir: $exeDir"
+            Copy-Item (Join-Path $stage "*.dll") $exeDir -Force
+            Copy-Item (Join-Path $stage "ffmpeg.exe") $exeDir -Force
+          }
+
+          $env:PATH = "$stage;$env:PATH"
+          $env:KONUS_TEST_SAMPLE_MP4 = (Resolve-Path "artifacts\konus-test-fixture\sample_2track.mp4").Path
+          cargo test --locked
+
+  publish:
+    name: Publish Deps Release
+    needs: [build, verify-windows]
+    if: inputs.publish_release
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download built deps artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: konus-deps-win64
+          path: deps-out
+
+      - name: Publish dependency bundle to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.deps_tag }}
+          target_commitish: ${{ github.sha }}
+          name: Konus Windows Deps (${{ inputs.deps_tag }})
+          prerelease: true
+          make_latest: false
+          body_path: deps-out/DEPS_VERSIONS.txt
+          files: |
+            deps-out/konus-deps-win64.zip
+            deps-out/DEPS_VERSIONS.txt
+            deps-out/SHA256SUMS.txt

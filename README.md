@@ -28,7 +28,7 @@ Get the latest Windows build from [Releases](https://github.com/TheVekT/konus/re
 - **Installer (`setup.exe`)** — installs Konus and registers it in "Open with" and Windows Default Apps. Manual updates only.
 - **Portable (`portable.zip`)** — unpack and run, no installation needed. Manual updates only.
 
-All prebuilt Windows packages already include `libmpv-2.dll` and `ffmpeg.exe`.
+All prebuilt Windows packages already include a slim custom build of `libmpv` and `FFmpeg`.
 
 ## Building from source
 
@@ -42,7 +42,7 @@ powershell -ExecutionPolicy Bypass -File scripts\download-deps.ps1 -Component al
 Copy-Item target\release\konus.exe dist\
 ```
 
-`scripts\download-deps.ps1` downloads `libmpv-2.dll` and `ffmpeg.exe` into `dist\`.
+`scripts\download-deps.ps1` downloads the slim `libmpv` and `FFmpeg` runtime files into `dist\` (use `-Source upstream` to pull full upstream builds instead).
 
 ### Linux
 

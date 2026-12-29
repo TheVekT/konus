@@ -1,14 +1,22 @@
-# Downloads libmpv-2.dll and ffmpeg.exe for building or running Konus on Windows.
+# Downloads Windows x64 runtime dependencies for building or running Konus locally.
+#
+# By default, downloads the slim Konus runtime bundle (shared FFmpeg DLLs + thin
+# ffmpeg.exe + slim libmpv-2.dll) from this repository's deps release.
+# Use -Source upstream to download full upstream builds (shinchiro + BtbN) instead.
 #
 # Examples:
 #   .\scripts\download-deps.ps1
 #   .\scripts\download-deps.ps1 -Component all -TargetDir .\dist
-#   .\scripts\download-deps.ps1 -Component mpv
-#   .\scripts\download-deps.ps1 -Component ffmpeg
+#   .\scripts\download-deps.ps1 -DepsTag deps-v1 -TargetDir .\dist
+#   .\scripts\download-deps.ps1 -Source upstream -Component all -TargetDir .\dist
 
 param(
     [ValidateSet("", "all", "ffmpeg", "mpv")]
     [string]$Component = "",
+    [ValidateSet("custom", "upstream")]
+    [string]$Source = "custom",
+    [string]$DepsRepo = "TheVekT/konus",
+    [string]$DepsTag = "deps-v1",
     [string]$TargetDir = ""
 )
 
@@ -90,9 +98,33 @@ function Expand-7zArchive([string]$ArchivePath, [string]$OutDir) {
     return $false
 }
 
-function Install-FFmpeg([string]$DestDir, [string]$TmpDir) {
+function Install-SlimBundle([string]$DestDir, [string]$TmpDir) {
     Write-Host ""
-    Write-Host "Downloading latest Windows FFmpeg (GPL x64)..." -ForegroundColor Cyan
+    Write-Host "Downloading slim Konus Windows x64 runtime bundle ($DepsRepo @ $DepsTag)..." -ForegroundColor Cyan
+    $zipPath = Join-Path $TmpDir "konus-deps-win64.zip"
+    $url = "https://github.com/$DepsRepo/releases/download/$DepsTag/konus-deps-win64.zip"
+    Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing
+
+    Write-Host "  Extracting runtime binaries..." -ForegroundColor DarkGray
+    $extractDir = Join-Path $TmpDir "slim"
+    Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+
+    $files = Get-ChildItem -Path $extractDir -File | Where-Object {
+        $_.Extension -in @(".dll", ".exe")
+    }
+    if (-not $files) {
+        throw "No runtime DLL/EXE files found in downloaded bundle."
+    }
+
+    foreach ($file in $files) {
+        Copy-Item -Path $file.FullName -Destination (Join-Path $DestDir $file.Name) -Force
+        Write-Host "  Saved: $($file.Name)" -ForegroundColor Green
+    }
+}
+
+function Install-UpstreamFFmpeg([string]$DestDir, [string]$TmpDir) {
+    Write-Host ""
+    Write-Host "Downloading latest upstream Windows FFmpeg (GPL x64)..." -ForegroundColor Cyan
     $ffZip = Join-Path $TmpDir "ffmpeg.zip"
     $ffUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
     Invoke-WebRequest -Uri $ffUrl -OutFile $ffZip -UseBasicParsing
@@ -109,9 +141,9 @@ function Install-FFmpeg([string]$DestDir, [string]$TmpDir) {
     Write-Host "  Saved: $outPath" -ForegroundColor Green
 }
 
-function Install-LibMpv([string]$DestDir, [string]$TmpDir) {
+function Install-UpstreamLibMpv([string]$DestDir, [string]$TmpDir) {
     Write-Host ""
-    Write-Host "Downloading latest Windows libmpv (x64)..." -ForegroundColor Cyan
+    Write-Host "Downloading latest upstream Windows libmpv (x64)..." -ForegroundColor Cyan
     $headers = @{ "User-Agent" = "konus-deps-script" }
     $release = Invoke-RestMethod -Uri "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest" -Headers $headers
 
@@ -166,27 +198,24 @@ New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
 Write-Host "Target directory: $TargetDir" -ForegroundColor White
 
 if ([string]::IsNullOrWhiteSpace($Component)) {
-    $hasFFmpeg = Test-Path (Join-Path $TargetDir "ffmpeg.exe")
-    $hasMpv = (Test-Path (Join-Path $TargetDir "libmpv-2.dll")) -or (Test-Path (Join-Path $TargetDir "mpv-2.dll"))
-    $ffMark = if ($hasFFmpeg) { " (present)" } else { "" }
-    $mpvMark = if ($hasMpv) { " (present)" } else { "" }
-
     Write-Host ""
     Write-Host "Select dependencies to download:" -ForegroundColor Cyan
-    Write-Host "  [1] Both (libmpv-2.dll + ffmpeg.exe)"
-    Write-Host "  [2] libmpv-2.dll only$mpvMark"
-    Write-Host "  [3] ffmpeg.exe only$ffMark"
+    Write-Host "  [1] Slim Konus runtime bundle (recommended: shared FFmpeg + libmpv-2.dll + ffmpeg.exe)"
+    Write-Host "  [2] Full upstream builds (shinchiro libmpv + BtbN ffmpeg)"
+    Write-Host "  [3] Upstream libmpv-2.dll only"
+    Write-Host "  [4] Upstream ffmpeg.exe only"
     Write-Host "  [0] Exit"
     Write-Host ""
 
     while ([string]::IsNullOrWhiteSpace($Component)) {
-        $choice = Read-Host "Choice (1/2/3/0)"
+        $choice = Read-Host "Choice (1/2/3/4/0)"
         switch ($choice.Trim()) {
-            "1" { $Component = "all" }
-            "2" { $Component = "mpv" }
-            "3" { $Component = "ffmpeg" }
+            "1" { $Source = "custom"; $Component = "all" }
+            "2" { $Source = "upstream"; $Component = "all" }
+            "3" { $Source = "upstream"; $Component = "mpv" }
+            "4" { $Source = "upstream"; $Component = "ffmpeg" }
             "0" { exit 0 }
-            default { Write-Host "Enter 1, 2, 3, or 0." -ForegroundColor Yellow }
+            default { Write-Host "Enter 1, 2, 3, 4, or 0." -ForegroundColor Yellow }
         }
     }
 }
@@ -195,11 +224,15 @@ $tmp = Join-Path $env:TEMP ("konus_deps_" + [System.Guid]::NewGuid().ToString("N
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
 try {
-    if ($Component -eq "all" -or $Component -eq "ffmpeg") {
-        Install-FFmpeg -DestDir $TargetDir -TmpDir $tmp
-    }
-    if ($Component -eq "all" -or $Component -eq "mpv") {
-        Install-LibMpv -DestDir $TargetDir -TmpDir $tmp
+    if ($Source -eq "custom") {
+        Install-SlimBundle -DestDir $TargetDir -TmpDir $tmp
+    } else {
+        if ($Component -eq "all" -or $Component -eq "ffmpeg") {
+            Install-UpstreamFFmpeg -DestDir $TargetDir -TmpDir $tmp
+        }
+        if ($Component -eq "all" -or $Component -eq "mpv") {
+            Install-UpstreamLibMpv -DestDir $TargetDir -TmpDir $tmp
+        }
     }
 
     Write-Host ""

@@ -1274,7 +1274,7 @@ impl MpvPlayer {
         }
     }
 
-    fn set_property_string(&self, name: &str, value: &str) {
+    pub(crate) fn set_property_string(&self, name: &str, value: &str) {
         let _ = self.set_property_string_rc(name, value);
     }
 
@@ -1467,30 +1467,34 @@ mod tests {
         use std::process::Command;
         use std::time::{Duration, Instant};
 
-        let Some(ffmpeg) = crate::trim::find_ffmpeg() else {
-            return;
-        };
-
         let dir = std::env::temp_dir().join(format!("konus_mpv_e2e_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let src = dir.join("dual_audio.mp4");
 
-        let status = Command::new(&ffmpeg)
-            .args([
-                "-y", "-hide_banner", "-loglevel", "error",
-                "-f", "lavfi", "-i", "testsrc=duration=4:size=320x240:rate=30",
-                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=4",
-                "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=44100:duration=4",
-                "-map", "0:v", "-map", "1:a", "-map", "2:a",
-                "-c:v", "libx264", "-preset", "ultrafast",
-                "-c:a:0", "aac", "-ac:a:0", "2",
-                "-c:a:1", "aac", "-ac:a:1", "1",
-            ])
-            .arg(&src)
-            .status()
-            .expect("ffmpeg failed");
-        assert!(status.success());
+        if let Ok(fixture) = std::env::var("KONUS_TEST_SAMPLE_MP4") {
+            std::fs::copy(&fixture, &src).expect("failed to copy KONUS_TEST_SAMPLE_MP4");
+        } else {
+            let Some(ffmpeg) = crate::trim::find_ffmpeg() else {
+                let _ = std::fs::remove_dir_all(&dir);
+                return;
+            };
+            let status = Command::new(&ffmpeg)
+                .args([
+                    "-y", "-hide_banner", "-loglevel", "error",
+                    "-f", "lavfi", "-i", "testsrc=duration=4:size=320x240:rate=30",
+                    "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=4",
+                    "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=44100:duration=4",
+                    "-map", "0:v", "-map", "1:a", "-map", "2:a",
+                    "-c:v", "libx264", "-preset", "ultrafast",
+                    "-c:a:0", "aac", "-ac:a:0", "2",
+                    "-c:a:1", "aac", "-ac:a:1", "1",
+                ])
+                .arg(&src)
+                .status()
+                .expect("ffmpeg failed");
+            assert!(status.success());
+        }
 
         let mut player = MpvPlayer::new(80.0).expect("MpvPlayer should load libmpv");
         // Use null AO/VO so headless CI never stalls on missing speakers or OpenGL context.
@@ -1545,6 +1549,7 @@ mod tests {
 
         let mut player = MpvPlayer::new(80.0).expect("MpvPlayer should load libmpv");
         player.set_property_string("ao", "null");
+        player.set_property_string("vo", "null");
         player.open_file(&bad).expect("loadfile command should queue");
 
         let deadline = Instant::now() + Duration::from_secs(4);

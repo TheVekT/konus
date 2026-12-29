@@ -5,20 +5,44 @@ Konus is licensed under the GNU General Public License v3.0 or later (GPL-3.0-or
 See the accompanying LICENSE file for the full license text.
 Source code: https://github.com/TheVekT/konus
 
-Prebuilt Windows releases bundle the following third-party binaries:
+Prebuilt Windows releases bundle a slim runtime built from source via
+scripts/build-deps-win64.sh (see .github/workflows/build-deps.yml):
+
+Bundle source / artifact: {{DEPS_SOURCE_URL}}
+
+Bundled native media components:
 
 1. libmpv (mpv)
    - License: GNU General Public License v2.0 or later (GPL-2.0-or-later;
-     effective GPL-3.0-or-later when combined with GPLv3 dependencies)
-   - Upstream project: https://mpv.io / https://github.com/mpv-player/mpv
-   - Windows build source: https://github.com/shinchiro/mpv-winbuild-cmake
-   - Build artifact: {{MPV_SOURCE_URL}}
+     effective GPL-3.0-or-later when combined with GPLv3 FFmpeg)
+   - Upstream: https://mpv.io / https://github.com/mpv-player/mpv
 
-2. FFmpeg
+2. FFmpeg (shared libraries + ffmpeg.exe)
    - License: GNU General Public License v3.0 (GPL-3.0)
-   - Upstream project: https://ffmpeg.org / https://git.ffmpeg.org/ffmpeg.git
-   - Windows build source: https://github.com/BtbN/FFmpeg-Builds
-   - Build artifact: {{FFMPEG_SOURCE_URL}}
+   - Upstream: https://ffmpeg.org / https://github.com/FFmpeg/FFmpeg
+
+3. libplacebo (statically linked into libmpv-2.dll)
+   - License: GNU Lesser General Public License v2.1 or later (LGPL-2.1-or-later)
+   - Upstream: https://code.videolan.org/videolan/libplacebo
+
+4. dav1d (statically linked into avcodec)
+   - License: BSD-2-Clause
+   - Upstream: https://code.videolan.org/videolan/dav1d
+
+5. libass (statically linked into libmpv-2.dll)
+   - License: ISC
+   - Upstream: https://github.com/libass/libass
+
+6. FreeType, FriBidi, HarfBuzz (statically linked into libmpv-2.dll)
+   - Licenses: FreeType License (FTL) / GPL-2.0-or-later; LGPL-2.1-or-later; MIT
+   - Upstreams: https://freetype.org | https://github.com/fribidi/fribidi | https://harfbuzz.github.io
+
+7. zlib & NVIDIA nv-codec-headers
+   - Licenses: zlib License; MIT
+   - Upstreams: https://zlib.net | https://github.com/FFmpeg/nv-codec-headers
+
+Build version manifest:
+{{DEPS_VERSIONS}}
 
 Rust crate dependencies (compiled into konus.exe):
    - eframe / egui (MIT OR Apache-2.0) — https://github.com/emilk/egui
